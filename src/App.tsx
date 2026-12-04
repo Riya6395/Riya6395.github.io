@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { data, type Project } from './data'
 
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const canHover = window.matchMedia('(hover: hover)').matches
 const pad = (n: number) => String(n).padStart(2, '0')
-const d = (i: number) => ({ '--d': i }) as CSSProperties
 
 function Nav() {
   const [open, setOpen] = useState(false)
@@ -47,42 +46,42 @@ function Letters({ text, start }: { text: string; start: number }) {
   return [...text].map((c, i) => <span key={i} className="ch" style={{ '--i': start + i } as CSSProperties}>{c}</span>)
 }
 
-// Bouncy balls under gravity that collide with each other and get shoved by the cursor
+// Colour blobs floating behind the whole page (the glass needs colour to bend); the cursor shoves them
 function Physics() {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const cv = ref.current!, ctx = cv.getContext('2d')!, host = cv.parentElement!
+    const cv = ref.current!, ctx = cv.getContext('2d')!
     const css = getComputedStyle(cv)
-    const fills = ['--lime', '--pink', '--orange', '--lilac'].map(v => css.getPropertyValue(v).trim())
-    const stroke = css.getPropertyValue('--line').trim()
+    const fills = ['--sage', '--rose', '--peach', '--sky'].map(v => css.getPropertyValue(v).trim())
     let w = 0, h = 0, raf = 0
     const mouse = { x: -1e4, y: -1e4, vx: 0, vy: 0 }
     const balls: { x: number; y: number; vx: number; vy: number; r: number; c: string }[] = []
     const resize = () => {
       const dpr = Math.min(devicePixelRatio || 1, 2)
-      w = host.clientWidth; h = host.clientHeight
+      w = innerWidth; h = innerHeight
       cv.width = w * dpr; cv.height = h * dpr
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       if (!balls.length) {
-        const n = w < 600 ? 9 : 16
+        const small = w < 600, n = small ? 7 : 11
         for (let i = 0; i < n; i++) {
-          const r = 14 + Math.random() * (w < 600 ? 22 : 38)
-          balls.push({ x: r + Math.random() * (w - 2 * r), y: Math.random() * h * 0.6, vx: (Math.random() - 0.5) * 6, vy: 0, r, c: fills[i % fills.length] })
+          const r = (small ? 36 : 56) + Math.random() * (small ? 44 : 90)
+          balls.push({ x: r + Math.random() * (w - 2 * r), y: r + Math.random() * (h - 2 * r), vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, r, c: fills[i % fills.length] })
         }
       }
     }
     const step = () => {
       for (const b of balls) {
-        b.vy += 0.35; b.vx *= 0.995; b.vy *= 0.995
+        b.vx *= 0.998; b.vy *= 0.998
+        if (Math.hypot(b.vx, b.vy) < 0.6) { b.vx += (Math.random() - 0.5) * 0.15; b.vy += (Math.random() - 0.5) * 0.15 } // never fully stop
         const dx = b.x - mouse.x, dy = b.y - mouse.y, dist = Math.hypot(dx, dy), reach = b.r + 60
         if (dist < reach && dist > 0) { // cursor pushes away, plus a bit of its own momentum
           const f = (reach - dist) / reach
-          b.vx += (dx / dist) * f * 3 + mouse.vx * f * 0.3
-          b.vy += (dy / dist) * f * 3 + mouse.vy * f * 0.3
+          b.vx += (dx / dist) * f * 2 + mouse.vx * f * 0.2
+          b.vy += (dy / dist) * f * 2 + mouse.vy * f * 0.2
         }
         b.x += b.vx; b.y += b.vy
-        if (b.x < b.r) { b.x = b.r; b.vx *= -0.8 } else if (b.x > w - b.r) { b.x = w - b.r; b.vx *= -0.8 }
-        if (b.y > h - b.r) { b.y = h - b.r; b.vy *= -0.7; b.vx *= 0.98 } else if (b.y < b.r) { b.y = b.r; b.vy *= -0.7 }
+        if (b.x < b.r) { b.x = b.r; b.vx *= -0.9 } else if (b.x > w - b.r) { b.x = w - b.r; b.vx *= -0.9 }
+        if (b.y < b.r) { b.y = b.r; b.vy *= -0.9 } else if (b.y > h - b.r) { b.y = h - b.r; b.vy *= -0.9 }
       }
       for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
         const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), min = a.r + b.r
@@ -99,22 +98,19 @@ function Physics() {
     }
     const draw = () => {
       ctx.clearRect(0, 0, w, h)
-      ctx.lineWidth = 2.5; ctx.strokeStyle = stroke
-      for (const b of balls) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fillStyle = b.c; ctx.fill(); ctx.stroke() }
+      for (const b of balls) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fillStyle = b.c; ctx.fill() }
     }
     const loop = () => { step(); draw(); raf = requestAnimationFrame(loop) }
     const move = (e: PointerEvent) => {
-      const r = host.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top
-      if (mouse.x > -1e3) { mouse.vx = x - mouse.x; mouse.vy = y - mouse.y }
-      mouse.x = x; mouse.y = y
+      if (mouse.x > -1e3) { mouse.vx = e.clientX - mouse.x; mouse.vy = e.clientY - mouse.y }
+      mouse.x = e.clientX; mouse.y = e.clientY
     }
     const leave = () => { mouse.x = mouse.y = -1e4 }
     resize()
-    const ro = new ResizeObserver(resize); ro.observe(host)
-    host.addEventListener('pointermove', move); host.addEventListener('pointerleave', leave)
-    if (reduce) { for (let i = 0; i < 400; i++) step(); draw() } // settle once, then stay still
+    addEventListener('resize', resize); addEventListener('pointermove', move); document.documentElement.addEventListener('pointerleave', leave)
+    if (reduce) draw() // stay still
     else loop()
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); host.removeEventListener('pointermove', move); host.removeEventListener('pointerleave', leave) }
+    return () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave) }
   }, [])
   return <canvas ref={ref} className="physics" aria-hidden="true" />
 }
@@ -129,7 +125,6 @@ function Hero() {
   }, [h.roles.length])
   return (
     <header className="hero" id="top">
-      <Physics />
       <div className="badge" aria-hidden="true">
         <svg viewBox="0 0 120 120"><defs><path id="pc" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0" /></defs><text><textPath href="#pc">{h.badge}</textPath></text></svg>
         <span className="core">↓</span>
@@ -168,7 +163,7 @@ function Clock() {
 }
 
 function SectionHead({ title, n }: { title: string; n: number }) {
-  return <div className="sh reveal"><h2>{title}</h2><span className="label">({pad(n)})</span></div>
+  return <div className="sh"><h2>{title}</h2><span className="label">({pad(n)})</span></div>
 }
 
 function About() {
@@ -177,42 +172,31 @@ function About() {
     <section id="about">
       <SectionHead title={a.heading} n={1} />
       <div className="bento">
-        <div className="tile photo reveal" style={d(0)}>
+        <div className="tile photo">
           {a.photo ? <img src={a.photo} alt={`${data.hero.firstName} ${data.hero.lastName}`} /> : <><i className="c c1" /><i className="c c2" /><span className="label">{a.photoLabel}</span></>}
         </div>
-        <div className="tile bio reveal" style={d(1)}><p>{a.bio}</p><p>{a.bioMore}</p></div>
-        <div className="tile now reveal" style={d(2)}>
+        <div className="tile bio"><p>{a.bio}</p><p>{a.bioMore}</p></div>
+        <div className="tile now">
           <h3 className="label">currently</h3>
           <ul>{a.currently.map(c => <li key={c.label}><b>{c.label}</b><span>{c.value}</span></li>)}</ul>
         </div>
-        <div className="tile kit reveal" style={d(3)}>
+        <div className="tile kit">
           <h3 className="label">toolkit</h3>
           <div className="chips">{a.toolkit.map(t => <span key={t} className="chip">{t}</span>)}</div>
         </div>
-        <div className="tile clock reveal" style={d(4)}><h3 className="label">my local time</h3><Clock /></div>
+        <div className="tile clock"><h3 className="label">my local time</h3><Clock /></div>
       </div>
     </section>
   )
 }
 
-function tilt(e: MouseEvent<HTMLAnchorElement>) {
-  if (reduce || !canHover) return
-  const c = e.currentTarget, r = c.getBoundingClientRect()
-  c.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`)
-  c.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 12}deg`)
-}
-function untilt(e: MouseEvent<HTMLAnchorElement>) {
-  e.currentTarget.style.setProperty('--rx', '0deg')
-  e.currentTarget.style.setProperty('--ry', '0deg')
-}
-
-function Card({ p, i }: { p: Project; i: number }) {
+function Card({ p }: { p: Project }) {
   const external = p.url.startsWith('http')
   return (
-    <a className={`card reveal${p.wide ? ' wide' : ''}`} href={p.url} style={d(i % 2)} onMouseMove={tilt} onMouseLeave={untilt}
+    <a className={`card${p.wide ? ' wide' : ''}`} href={p.url}
       {...(external && { target: '_blank', rel: 'noreferrer' })}>
       <div className={`thumb ${p.accent}`}>
-        {p.image ? <img src={p.image} alt="" /> : <><i className="shape s1" /><i className="shape s2" />{p.accent === 'orange' && <i className="shape s3" />}</>}
+        {p.image ? <img src={p.image} alt="" /> : <><i className="shape s1" /><i className="shape s2" />{p.accent === 'peach' && <i className="shape s3" />}</>}
         <span className="view" aria-hidden="true">↗</span>
       </div>
       <div className="meta"><h3>{p.title}</h3><span className="label">{p.year}</span></div>
@@ -231,9 +215,9 @@ function Contact() {
   }
   return (
     <section id="contact" className="contact">
-      <p className="label reveal">{c.kicker}</p>
-      <a className="big reveal" href={`mailto:${c.email}`}>{c.cta} <span className="arr">↗</span></a>
-      <div className="row reveal">
+      <p className="label">{c.kicker}</p>
+      <a className="big" href={`mailto:${c.email}`}>{c.cta} <span className="arr">↗</span></a>
+      <div className="row">
         <button className="btn" onClick={copy}>{c.copyLabel}</button>
         {c.socials.map(s => <a key={s.label} className="soc" href={s.url} {...(s.url.startsWith('http') && { target: '_blank', rel: 'noreferrer' })}>{s.label} ↗</a>)}
       </div>
@@ -267,20 +251,16 @@ export default function App() {
   useEffect(() => {
     document.title = data.meta.title
     document.querySelector('meta[name="description"]')?.setAttribute('content', data.meta.description)
-    const els = document.querySelectorAll('.reveal')
-    if (reduce || !('IntersectionObserver' in window)) { els.forEach(el => el.classList.add('in')); return }
-    const io = new IntersectionObserver(es => es.forEach(e => {
-      if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) }
-    }), { threshold: 0.15 })
-    els.forEach(el => io.observe(el))
-    return () => io.disconnect()
   }, [])
 
   return (
+    <>
+    <Physics />
     <div className="site">
       <Cursor />
       <SoonToast />
-      <div className="in-w"><Nav /><Hero /></div>
+      <div className="nav-wrap"><div className="in-w"><Nav /></div></div>
+      <div className="in-w"><Hero /></div>
 
       <div className="marquee" aria-hidden="true">
         <Band cls="a" items={data.marquee.skills} />
@@ -292,8 +272,8 @@ export default function App() {
 
         <section id="work">
           <SectionHead title={data.work.heading} n={data.work.projects.length} />
-          <div className="work">{data.work.projects.map((p, i) => <Card key={p.title} p={p} i={i} />)}</div>
-          <div className="more reveal"><a className="btn" href={data.work.more.url} target="_blank" rel="noreferrer">{data.work.more.label}</a></div>
+          <div className="work">{data.work.projects.map(p => <Card key={p.title} p={p} />)}</div>
+          <div className="more"><a className="btn" href={data.work.more.url} target="_blank" rel="noreferrer">{data.work.more.label}</a></div>
         </section>
 
         <Contact />
@@ -301,5 +281,6 @@ export default function App() {
         <footer className="label"><span>{data.footer.text}</span><a href="#top">{data.footer.backToTop}</a></footer>
       </main>
     </div>
+    </>
   )
 }

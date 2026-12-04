@@ -4,7 +4,7 @@
 // Files in /public: write them as `${base}name.png` so they keep working if the site ever moves to a sub-path.
 const base = import.meta.env.BASE_URL
 
-export type Accent = 'lime' | 'pink' | 'lilac' | 'orange'
+export type Accent = 'sage' | 'rose' | 'sky' | 'peach'
 
 export interface Project {
   title: string
@@ -25,7 +25,7 @@ export const data = {
   },
 
   nav: {
-    logo: 'rp',
+    logo: 'RP',
     status: 'open to work',
     links: [
       { label: 'work', href: '#work' },
@@ -37,7 +37,7 @@ export const data = {
   hero: {
     kicker: "hey, i'm ↓",
     firstName: 'Riya',
-    lastName: 'Pal', // gets the lime highlight
+    lastName: 'Pal', // gets the accent colour
     rolePrefix: 'a',
     // 3–5, each under 18 chars; start each with a consonant so "a ___" reads right
     roles: ['python developer', 'gen ai engineer', 'react developer', 'problem solver'],
@@ -81,12 +81,19 @@ export const data = {
     heading: 'selected work',
     projects: [
       {
+        title: 'Multi-Agent Trip Planner',
+        year: '2026',
+        description: 'Chat in, full trip plan out: travel, hotel, weather-aware days and budget. An 11-node LangGraph graph with parallel agents, a critic loop, MCP tools and an A2A weather agent; 91% on a 45-scenario eval.',
+        url: 'https://github.com/Riya6395/Trip-planner-multi-agent',
+        wide: true,
+        accent: 'sky',
+      },
+      {
         title: 'Enterprise Knowledge Graph',
         year: '2026',
         description: 'AI knowledge assistant: ingests PDFs, docs & GitHub into a Neo4j graph + Qdrant index, then answers with GraphRAG and cites its sources.',
         url: 'https://github.com/Riya6395/enterprise-knowledge-graph',
-        wide: true,
-        accent: 'lime',
+        accent: 'sage',
       },
     ] satisfies Project[],
     more: { label: 'explore more ↗', url: 'https://github.com/Riya6395' },
