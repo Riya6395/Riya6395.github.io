@@ -42,6 +42,67 @@ function SoonToast() {
   return <div className="soon"><span className={`toast${show ? ' show' : ''}`} role="status">{show ? data.resume.soon : ''}</span></div>
 }
 
+// Every audio file in src/assets/audio, collected at build time (a static site cannot list a folder).
+// Order is by file name, so prefix them 01-, 02- … to choose it. An empty folder renders no player.
+const tracks = Object.entries(import.meta.glob<string>('./assets/audio/*.{mp3,m4a,aac,ogg,oga,opus,wav,flac,webm}', { eager: true, query: '?url', import: 'default' }))
+  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+  .map(([path, url]) => ({ url, name: path.split('/').pop()!.replace(/\.[^.]+$/, '').replace(/^\d+[-_ .]+/, '').replace(/[-_]+/g, ' ') }))
+
+const BANDS = [2, 4, 7, 11, 17, 26]
+const icon = (d: string) => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={d} fill="currentColor" /></svg>
+
+function Player() {
+  const ref = useRef<HTMLAudioElement>(null)
+  const [i, setI] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const bars = useRef<HTMLElement[]>([])
+  const graph = useRef<{ ctx: AudioContext; an: AnalyserNode } | null>(null)
+  const toggle = () => {
+    // the audio graph is built inside the click, since Safari only lets a user gesture start an AudioContext
+    if (!graph.current && 'AudioContext' in window) {
+      const ctx = new AudioContext(), an = ctx.createAnalyser()
+      an.fftSize = 256 // 128 bands of ~170 Hz each
+      ctx.createMediaElementSource(ref.current!).connect(an)
+      an.connect(ctx.destination)
+      graph.current = { ctx, an }
+    }
+    graph.current?.ctx.resume()
+    setPlaying(!playing)
+  }
+  // wraps both ways: next on the last track goes to the first, previous on the first goes to the last
+  const go = (step: number) => { setI(x => (x + step + tracks.length) % tracks.length); ref.current!.currentTime = 0 } // reset also covers a single track, whose src never changes
+  useEffect(() => {
+    const a = ref.current!
+    if (!playing) { a.pause(); return }
+    // blocked or broken file: show it as paused; an AbortError only means we switched tracks mid-load
+    a.play().catch((e: DOMException) => { if (e.name !== 'AbortError') setPlaying(false) })
+    if (!graph.current || reduce) return
+    // bars follow six bands spread from ~350 Hz to ~4.5 kHz, where most music sits
+    const an = graph.current.an, data = new Uint8Array(an.frequencyBinCount), els = bars.current
+    let raf = 0
+    const draw = () => {
+      an.getByteFrequencyData(data)
+      els.forEach((b, k) => { b.style.transform = `scaleY(${0.15 + (data[BANDS[k]] / 255) * 0.85})` })
+      raf = requestAnimationFrame(draw)
+    }
+    draw()
+    return () => { cancelAnimationFrame(raf); els.forEach(b => { b.style.transform = '' }) }
+  }, [playing, i])
+  return (
+    <div className="player" role="region" aria-label={`music player: ${tracks[i].name}`}>
+      <audio ref={ref} src={tracks[i].url} preload="metadata" loop={tracks.length === 1} onEnded={() => go(1)} />
+      <span className={`pl-wave${playing ? ' on' : ''}`} aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5].map(k => <i key={k} ref={el => { if (el) bars.current[k] = el }} />)}
+      </span>
+      <button type="button" aria-label="previous track" onClick={() => go(-1)}>{icon('M6 5h2v14H6zM20 5v14L9 12z')}</button>
+      <button type="button" className="pl-play" aria-label={playing ? 'pause' : 'play'} onClick={toggle}>
+        {playing ? icon('M7 5h3.5v14H7zM13.5 5H17v14h-3.5z') : icon('M8 5v14l11-7z')}
+      </button>
+      <button type="button" aria-label="next track" onClick={() => go(1)}>{icon('M16 5h2v14h-2zM4 5v14l11-7z')}</button>
+    </div>
+  )
+}
+
 function Letters({ text, start }: { text: string; start: number }) {
   return [...text].map((c, i) => <span key={i} className="ch" style={{ '--i': start + i } as CSSProperties}>{c}</span>)
 }
@@ -183,6 +244,7 @@ export default function App() {
     <div className="site">
       <Cursor />
       <SoonToast />
+      {tracks.length > 0 && <Player />}
       <div className="nav-wrap"><div className="in-w"><Nav /></div></div>
       <div className="in-w"><Hero /></div>
 
