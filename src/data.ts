@@ -43,7 +43,7 @@ export const data = {
     roles: ['python developer', 'gen ai engineer', 'react developer', 'problem solver'],
     roleSuffix: 'bridging legacy tech with agentic ai.',
     location: 'based in india',
-    badge: 'scroll for the good stuff ✦ ',
+    photo: `${base}hero.webp`, // full-bleed behind the hero; the subject sits on the right
     primaryCta: { label: 'see my work →', href: '#work' },
     secondaryCta: { label: 'say hi', href: '#contact' },
   },

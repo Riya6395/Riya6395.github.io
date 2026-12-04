@@ -46,75 +46,6 @@ function Letters({ text, start }: { text: string; start: number }) {
   return [...text].map((c, i) => <span key={i} className="ch" style={{ '--i': start + i } as CSSProperties}>{c}</span>)
 }
 
-// Colour blobs floating behind the whole page (the glass needs colour to bend); the cursor shoves them
-function Physics() {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const cv = ref.current!, ctx = cv.getContext('2d')!
-    const css = getComputedStyle(cv)
-    const fills = ['--sage', '--rose', '--peach', '--sky'].map(v => css.getPropertyValue(v).trim())
-    let w = 0, h = 0, raf = 0
-    const mouse = { x: -1e4, y: -1e4, vx: 0, vy: 0 }
-    const balls: { x: number; y: number; vx: number; vy: number; r: number; c: string }[] = []
-    const resize = () => {
-      const dpr = Math.min(devicePixelRatio || 1, 2)
-      w = innerWidth; h = innerHeight
-      cv.width = w * dpr; cv.height = h * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      if (!balls.length) {
-        const small = w < 600, n = small ? 7 : 11
-        for (let i = 0; i < n; i++) {
-          const r = (small ? 36 : 56) + Math.random() * (small ? 44 : 90)
-          balls.push({ x: r + Math.random() * (w - 2 * r), y: r + Math.random() * (h - 2 * r), vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, r, c: fills[i % fills.length] })
-        }
-      }
-    }
-    const step = () => {
-      for (const b of balls) {
-        b.vx *= 0.998; b.vy *= 0.998
-        if (Math.hypot(b.vx, b.vy) < 0.6) { b.vx += (Math.random() - 0.5) * 0.15; b.vy += (Math.random() - 0.5) * 0.15 } // never fully stop
-        const dx = b.x - mouse.x, dy = b.y - mouse.y, dist = Math.hypot(dx, dy), reach = b.r + 60
-        if (dist < reach && dist > 0) { // cursor pushes away, plus a bit of its own momentum
-          const f = (reach - dist) / reach
-          b.vx += (dx / dist) * f * 2 + mouse.vx * f * 0.2
-          b.vy += (dy / dist) * f * 2 + mouse.vy * f * 0.2
-        }
-        b.x += b.vx; b.y += b.vy
-        if (b.x < b.r) { b.x = b.r; b.vx *= -0.9 } else if (b.x > w - b.r) { b.x = w - b.r; b.vx *= -0.9 }
-        if (b.y < b.r) { b.y = b.r; b.vy *= -0.9 } else if (b.y > h - b.r) { b.y = h - b.r; b.vy *= -0.9 }
-      }
-      for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
-        const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), min = a.r + b.r
-        if (dist >= min || dist === 0) continue
-        const nx = dx / dist, ny = dy / dist, ma = a.r * a.r, mb = b.r * b.r, push = (min - dist) / (ma + mb)
-        a.x -= nx * push * mb; a.y -= ny * push * mb; b.x += nx * push * ma; b.y += ny * push * ma
-        const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
-        if (rel < 0) { // elastic-ish impulse weighted by area as mass
-          const imp = (-1.8 * rel) / (1 / ma + 1 / mb)
-          a.vx -= (imp / ma) * nx; a.vy -= (imp / ma) * ny; b.vx += (imp / mb) * nx; b.vy += (imp / mb) * ny
-        }
-      }
-      mouse.vx *= 0.8; mouse.vy *= 0.8
-    }
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h)
-      for (const b of balls) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fillStyle = b.c; ctx.fill() }
-    }
-    const loop = () => { step(); draw(); raf = requestAnimationFrame(loop) }
-    const move = (e: PointerEvent) => {
-      if (mouse.x > -1e3) { mouse.vx = e.clientX - mouse.x; mouse.vy = e.clientY - mouse.y }
-      mouse.x = e.clientX; mouse.y = e.clientY
-    }
-    const leave = () => { mouse.x = mouse.y = -1e4 }
-    resize()
-    addEventListener('resize', resize); addEventListener('pointermove', move); document.documentElement.addEventListener('pointerleave', leave)
-    if (reduce) draw() // stay still
-    else loop()
-    return () => { cancelAnimationFrame(raf); removeEventListener('resize', resize); removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave) }
-  }, [])
-  return <canvas ref={ref} className="physics" aria-hidden="true" />
-}
-
 function Hero() {
   const h = data.hero
   const [k, setK] = useState(0)
@@ -125,16 +56,11 @@ function Hero() {
   }, [h.roles.length])
   return (
     <header className="hero" id="top">
-      <div className="badge" aria-hidden="true">
-        <svg viewBox="0 0 120 120"><defs><path id="pc" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0" /></defs><text><textPath href="#pc">{h.badge}</textPath></text></svg>
-        <span className="core">↓</span>
-      </div>
-      <span className="star" aria-hidden="true">✦</span>
-      <p className="kicker label">{h.kicker}</p>
+      {h.photo && <img className="hero-bg" src={h.photo} alt="" fetchPriority="high" />}
+      <p className="kicker label">{h.kicker} <span className="pill">{h.location}</span></p>
       <h1 aria-label={`${h.firstName} ${h.lastName}`}>
         <span className="w" aria-hidden="true"><Letters text={h.firstName} start={0} /></span>{' '}
         <mark className="w" aria-hidden="true"><Letters text={h.lastName} start={h.firstName.length} /></mark>
-        <span className="pill label" aria-hidden="true">{h.location}</span>
       </h1>
       {/* key remount replays the flip animation on every word change */}
       <p className="role">{h.rolePrefix} <span className="rot" key={k}>{h.roles[k]}</span> {h.roleSuffix}</p>
@@ -254,8 +180,6 @@ export default function App() {
   }, [])
 
   return (
-    <>
-    <Physics />
     <div className="site">
       <Cursor />
       <SoonToast />
@@ -281,6 +205,5 @@ export default function App() {
         <footer className="label"><span>{data.footer.text}</span><a href="#top">{data.footer.backToTop}</a></footer>
       </main>
     </div>
-    </>
   )
 }

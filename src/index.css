@@ -39,8 +39,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 a { color: inherit }
 img { display: block; max-width: 100% }
 
-/* colour blobs behind everything; blurred so text over them stays readable */
-.physics { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; filter: blur(18px); opacity: .5 }
+/* soft static glows behind everything, so the glass still has colour to frost */
+body::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(40% 35% at 15% 20%, rgba(143, 195, 230, .16), transparent 70%), radial-gradient(35% 35% at 85% 30%, rgba(231, 163, 184, .13), transparent 70%), radial-gradient(45% 40% at 60% 90%, rgba(242, 185, 140, .11), transparent 70%) }
 .site { position: relative; z-index: 1; container-type: inline-size; width: 100%; overflow-x: clip }
 .in-w { width: 100%; max-width: 1440px; margin: 0 auto; padding-inline: 20px }
 @container (min-width:600px) { .in-w { padding-inline: 32px } }
@@ -48,7 +48,7 @@ img { display: block; max-width: 100% }
 @container (min-width:1440px) { .in-w { padding-inline: 64px } }
 
 /* every glass surface shares one recipe */
-.nav, .mobile, .status, .tile, .card, .btn, .menu, .chip, .soc, .toast, .badge, .pill, .view, .band {
+.nav, .mobile, .status, .tile, .card, .btn, .menu, .chip, .soc, .toast, .pill, .view, .band {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -98,17 +98,20 @@ mark { background: none; color: var(--accent-ink) }
 .rot { display: inline-block; color: var(--ink); font-weight: 650; animation: flip .5s var(--spring) }
 @keyframes flip { from { opacity: 0; transform: translateY(40%); filter: blur(6px) } }
 .cta { display: flex; flex-wrap: wrap; gap: 12px }
-.badge { position: absolute; right: 0; top: 24px; width: clamp(100px, 13cqi, 170px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center }
-.badge svg { position: absolute; inset: 5%; width: 90%; height: 90%; animation: spin 14s linear infinite }
-.badge text { font: 600 11.5px var(--font-mono); letter-spacing: .14em; fill: var(--ink); text-transform: uppercase }
-.badge .core { font: 700 clamp(26px, 3.5cqi, 44px)/1 var(--font-display); color: var(--ink) }
 @keyframes spin { to { transform: rotate(360deg) } }
-.star { position: absolute; left: 46%; top: 12%; font: 800 clamp(40px, 6cqi, 90px)/1 var(--font-display); color: var(--accent-ink); filter: drop-shadow(0 0 16px rgba(242, 201, 164, .4)); animation: spin 9s linear infinite }
-/* hangs off the top-right corner of the name; `translate` stays separate from the bob animation's transform */
-.pill { position: absolute; right: 0; top: 0; translate: 70% -60%; white-space: nowrap; padding: 10px 16px; border-radius: var(--radius-pill); color: var(--ink); font-size: 12px; letter-spacing: .08em; text-shadow: none; animation: bob 3.5s ease-in-out infinite }
-@keyframes bob { 50% { transform: translateY(-8px) } }
-@container (max-width:999px) { .pill { display: none } }
-@container (max-width:759px) { .star { left: auto; right: 30%; top: 6% } }
+.pill { display: inline-block; margin-left: 10px; white-space: nowrap; padding: 7px 12px; border-radius: var(--radius-pill); color: var(--ink); font-size: 12px; letter-spacing: .08em; text-shadow: none; vertical-align: middle }
+/* full-bleed photo behind the hero (up under the nav too), darkened where the text sits */
+/* --mq: from the hero's bottom to the middle of the lower scrolling band (32px padding, band, 12px gap, half a band),
+   so the photo's bottom edge ends hidden behind that band */
+.hero { --mq: calc(44px + 1.5 * (clamp(20px, 3cqi, 40px) + 38px)) }
+.hero-bg, .hero::after { position: absolute; top: -90px; bottom: calc(-1 * var(--mq)); left: 50%; width: 100cqi; translate: -50% 0; z-index: -1 }
+.hero-bg { max-width: none; height: calc(100% + 90px + var(--mq)); object-fit: cover; object-position: 68% 30%; animation: bg-in 1.2s var(--ease) both }
+.hero::after { content: ""; background:
+  linear-gradient(to top, var(--bg) 0, var(--bg) 3%, rgba(11, 14, 20, .6) 22%, transparent 45%),
+  linear-gradient(90deg, rgba(11, 14, 20, .94) 0, rgba(11, 14, 20, .78) 32%, rgba(11, 14, 20, .2) 58%, rgba(11, 14, 20, .1) 100%) }
+@keyframes bg-in { from { opacity: 0; scale: 1.04 } }
+/* phones: the subject fills the top, the text sits on a dark fade below */
+@container (max-width:759px) { .hero::after { background: linear-gradient(to top, var(--bg) 0, rgba(11, 14, 20, .92) 38%, rgba(11, 14, 20, .2) 62%, rgba(11, 14, 20, .35) 100%) } }
 
 /* marquee: two straight glass strips */
 .marquee { padding-block: 32px; display: grid; gap: 12px }
@@ -123,7 +126,7 @@ mark { background: none; color: var(--accent-ink) }
 @keyframes slide { to { transform: translateX(-50%) } }
 
 /* sections */
-section { padding-block: clamp(56px, 8cqi, 120px) }
+section { padding-block: clamp(56px, 8cqi, 120px); scroll-margin-top: 40px } /* clears the sticky nav on #links */
 .sh { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: clamp(24px, 3cqi, 48px); border-bottom: 1px solid var(--line-soft); padding-bottom: 16px }
 .sh h2 { margin: 0; font: 700 clamp(32px, 5cqi, 68px)/1.02 var(--font-display); letter-spacing: -.045em }
 .sh .label { color: var(--ink-muted) }
@@ -220,6 +223,6 @@ footer a { text-decoration: none }
   .cursor { display: none }
 }
 @media (prefers-reduced-transparency:reduce) {
-  .nav, .mobile, .tile, .card, .btn, .menu, .chip, .soc, .toast, .badge, .pill, .view, .band { background: rgba(28, 28, 34, .96); backdrop-filter: none; -webkit-backdrop-filter: none }
+  .nav, .mobile, .tile, .card, .btn, .menu, .chip, .soc, .toast, .pill, .view, .band { background: rgba(28, 28, 34, .96); backdrop-filter: none; -webkit-backdrop-filter: none }
 }
 .soon { position: fixed; left: 0; right: 0; bottom: 24px; display: flex; justify-content: center; pointer-events: none; z-index: 90 }
