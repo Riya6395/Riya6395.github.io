@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { HangingCharacterWidget } from 'swingly/react'
 import { data, type Project } from './data'
 import { startSnow, type SnowPhase } from './snow'
 
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const canHover = window.matchMedia('(hover: hover)').matches
 const pad = (n: number) => String(n).padStart(2, '0')
 
 function Nav() {
@@ -104,12 +104,26 @@ function Player() {
   )
 }
 
+// snow and santa cap: 20 December to 5 January, every year, by the visitor's own clock
+const isWinter = (d: Date) => (d.getMonth() === 11 && d.getDate() >= 20) || (d.getMonth() === 0 && d.getDate() <= 5)
+const winter = isWinter(new Date())
+
+function SantaCap() {
+  return (
+    <svg className="santa" viewBox="0 0 120 92">
+      <path d="M14 70C18 34 44 6 74 8c22 2 34 18 34 40-8-10-14-14-22-13 6 10 9 22 10 35Z" fill="#d6323f" />
+      <path d="M74 8c22 2 34 18 34 40-8-10-14-14-22-13C82 24 74 18 62 17Z" fill="#a81f2e" />
+      <rect x="4" y="62" width="102" height="25" rx="12.5" fill="#f7f9fd" />
+      <path d="M14 80c20 6 62 6 84 0" fill="none" stroke="#c3cfe2" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="107" cy="50" r="12" fill="#f7f9fd" />
+      <path d="M99 56a12 12 0 0 0 15 2" fill="none" stroke="#c3cfe2" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function Letters({ text, start }: { text: string; start: number }) {
   return [...text].map((c, i) => <span key={i} className="ch" style={{ '--i': start + i } as CSSProperties}>{c}</span>)
 }
-
-// 20 December to 5 January, every year, by the visitor's own clock
-const snowSeason = (d: Date) => (d.getMonth() === 11 && d.getDate() >= 20) || (d.getMonth() === 0 && d.getDate() <= 5)
 
 function Snow() {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -125,8 +139,15 @@ function Snow() {
   )
 }
 
+// panda art: Swingly (MIT), cropped to the character so its empty margins don't block clicks
+const panda = {
+  character: { name: 'panda hanging from a bamboo swing' },
+  main: { file: `${import.meta.env.BASE_URL}panda.png`, width: 200, height: 512, anchorPoint: { x: .5, y: 0 } },
+}
+
 function Hero() {
   const h = data.hero
+  const [el, setEl] = useState<HTMLElement | null>(null)
   const [k, setK] = useState(0)
   useEffect(() => {
     if (reduce) return
@@ -134,11 +155,11 @@ function Hero() {
     return () => clearInterval(id)
   }, [h.roles.length])
   return (
-    <header className="hero" id="top">
+    <header className="hero" id="top" ref={setEl}>
       {h.photo && <img className="hero-bg" src={h.photo} alt="" fetchPriority="high" />}
       <p className="kicker label">{h.kicker} <span className="pill">{h.location}</span></p>
       <h1 aria-label={`${h.firstName} ${h.lastName}`}>
-        <span className="w" aria-hidden="true"><Letters text={h.firstName} start={0} /></span>{' '}
+        <span className="w" aria-hidden="true"><Letters text={h.firstName} start={0} />{winter && <SantaCap />}</span>{' '}
         <mark className="w" aria-hidden="true"><Letters text={h.lastName} start={h.firstName.length} /></mark>
       </h1>
       {/* key remount replays the flip animation on every word change */}
@@ -148,7 +169,10 @@ function Hero() {
         <a className="btn ghost" href={h.secondaryCta.href}>{h.secondaryCta.label}</a>
         <Resume className="btn ghost" />
       </div>
-      {!reduce && snowSeason(new Date()) && <Snow />}
+      {/* the rope is part of the art; the negative offset tucks its end behind the nav */}
+      <HangingCharacterWidget mountTarget={el} assets={panda} baseUrl={document.baseURI} offset={{ x: 8, y: -14 }}
+        threadLength={0} showThread={false} width={window.innerWidth < 760 ? 58 : 88} idleSwing={!reduce} zIndex={1} />
+      {!reduce && winter && <Snow />}
     </header>
   )
 }
@@ -232,27 +256,6 @@ function Contact() {
   )
 }
 
-function Cursor() {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (reduce || !canHover) return
-    let x = -100, y = -100, cx = x, cy = y, raf = 0
-    const move = (e: PointerEvent) => {
-      x = e.clientX; y = e.clientY
-      ref.current?.classList.toggle('big2', !!(e.target as Element).closest?.('a,button,mark,.chip'))
-    }
-    const loop = () => {
-      cx += (x - cx) * 0.18; cy += (y - cy) * 0.18
-      if (ref.current) ref.current.style.transform = `translate(${cx}px,${cy}px)`
-      raf = requestAnimationFrame(loop)
-    }
-    window.addEventListener('pointermove', move)
-    loop()
-    return () => { window.removeEventListener('pointermove', move); cancelAnimationFrame(raf) }
-  }, [])
-  return reduce || !canHover ? null : <div className="cursor" ref={ref} aria-hidden="true" />
-}
-
 export default function App() {
   useEffect(() => {
     document.title = data.meta.title
@@ -261,7 +264,6 @@ export default function App() {
 
   return (
     <div className="site">
-      <Cursor />
       <SoonToast />
       {tracks.length > 0 && <Player />}
       <div className="nav-wrap"><div className="in-w"><Nav /></div></div>
