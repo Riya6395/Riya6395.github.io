@@ -1,5 +1,5 @@
-// Hero snow: drifting flakes that settle, snow you can sweep, roll into balls, stack into a snowman and smash,
-// plus an ornament on an elastic string. Plain canvas, one loop, paused while the hero is off screen.
+// Hero snow: drifting flakes that settle, snow you can sweep, roll into balls, stack into a snowman and smash.
+// Plain canvas, one loop, paused while the hero is off screen.
 
 interface Ledge { x: number; y: number; h: Float32Array; base: Float32Array; ground: boolean }
 interface Flake { x: number; y: number; vx: number; vy: number; r: number; depth: number; fall: number; spin: number; crystal: boolean; loose: boolean }
@@ -60,7 +60,6 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
   let ledges: Ledge[] = [], flakes: Flake[] = [], balls: Ball[] = [], bits: Bit[] = []
   let held: { ball: Ball; dx: number; dy: number; fresh: boolean; sx: number; sy: number } | null = null
   const ptr = { x: -9999, y: -9999, vx: 0, vy: 0, busy: true }
-  const charm = { ax: 0, ay: 0, len: 0, r: 24, x: 0, y: 0, vx: 0, vy: 0, held: false }
 
   const setPhase = (p: SnowPhase) => { if (p !== phase) { phase = p; onPhase(p) } }
 
@@ -81,9 +80,6 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
       c.setTransform(dpr, 0, 0, dpr, 0, 0)
       if (first) balls.push(newBall(W * .42, H - 34, 17))
       else balls.forEach(b => { b.x = clamp(b.x, b.r, W - b.r); b.y += dy })
-      // hangs from behind the nav, whose lower edge is the top of the hero
-      charm.ax = W - clamp(W * .07, 44, 110); charm.ay = hero.getBoundingClientRect().top - box.top - 12; charm.len = W < 760 ? 62 : 96
-      charm.x = charm.ax; charm.y = charm.ay + charm.len
       flakes = Array.from({ length: Math.round(clamp(W * H / 5000, 60, 240)) }, () => newFlake(true))
     }
     // on a pill the snow stops where the end caps get too steep to hold it
@@ -154,7 +150,7 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
     return f.y > H + 12
   }
   const sweep = () => {
-    if (held || charm.held || Math.hypot(ptr.vx, ptr.vy) < 900) return
+    if (held || Math.hypot(ptr.vx, ptr.vy) < 900) return
     for (const l of ledges) {
       if (ptr.y < l.y - 46 || ptr.y > l.y + 10) continue
       for (let i = Math.max(0, Math.floor((ptr.x - 16 - l.x) / COL)); i < Math.min(l.h.length, (ptr.x + 16 - l.x) / COL); i++) {
@@ -256,27 +252,6 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
     }
   }
 
-  // ---- ornament: a weight on a slightly stretchy string ----
-  const moveCharm = (dt: number, wind: number) => {
-    if (charm.held) {
-      const nx = ptr.x, ny = Math.max(charm.ay + 10, ptr.y), k = Math.min(1, dt * 25)
-      const dx = (nx - charm.x) * k, dy = (ny - charm.y) * k
-      charm.x += dx; charm.y += dy; charm.vx = dx / dt; charm.vy = dy / dt
-    }
-    const dx = charm.x - charm.ax, dy = charm.y - charm.ay, d = Math.hypot(dx, dy) || 1, over = d - charm.len
-    if (charm.held) { // let the string give a little, never a lot
-      const lim = charm.len * 1.45
-      if (d > lim) { charm.x = charm.ax + dx / d * lim; charm.y = charm.ay + dy / d * lim }
-      return
-    }
-    const pull = over > 0 ? over * 260 : 0, radial = (charm.vx * dx + charm.vy * dy) / d
-    const damp = over > 0 ? radial * 9 : 0
-    charm.vx += (-(pull + damp) * dx / d + wind * 1.4 + tilt * 500 - charm.vx * .55) * dt
-    charm.vy += (G * .7 - (pull + damp) * dy / d - charm.vy * .55) * dt
-    if (Math.hypot(ptr.x - charm.x, ptr.y - charm.y) < charm.r + 8 && !held) charm.vx += clamp(ptr.vx, -900, 900) * dt * 6 // brushing past sets it swinging
-    charm.x += charm.vx * dt; charm.y += charm.vy * dt
-  }
-
   // ---- one simulation step ----
   const step = (dt: number) => {
     t += dt
@@ -317,7 +292,6 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
       if (b.y > y) { b.y = y; b.vy *= -.3; b.vx *= .6; b.spin *= .5 }
     }
     bits = bits.filter(b => b.life > 0)
-    moveCharm(dt, wind)
   }
 
   // ---- drawing ----
@@ -386,21 +360,8 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
     }
     c.globalAlpha = 1
   }
-  const drawCharm = () => {
-    const { ax, ay, x, y, r } = charm, a = Math.atan2(ax - x, y - ay), slack = Math.max(0, charm.len - Math.hypot(x - ax, y - ay))
-    c.strokeStyle = 'rgba(242,201,164,.75)'; c.lineWidth = 1.5
-    c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo((ax + x) / 2 + slack * .5, (ay + y) / 2 + slack * .5, x + Math.sin(a) * r, y - Math.cos(a) * r); c.stroke()
-    c.save(); c.translate(x, y); c.rotate(a)
-    c.fillStyle = '#f2c9a4'; c.fillRect(-5, -r - 5, 10, 8)
-    const g = c.createRadialGradient(-r * .35, -r * .4, 1, 0, 0, r)
-    g.addColorStop(0, '#fbe3ea'); g.addColorStop(.4, '#e7a3b8'); g.addColorStop(1, '#8f4a62')
-    dot(0, 0, r, ''); c.fillStyle = g; c.fill()
-    c.fillStyle = '#12151c'; c.font = `800 ${r * .72}px "Inter", system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RP', 0, 1)
-    c.restore()
-  }
   const draw = () => {
     c.clearRect(0, 0, W, H)
-    drawCharm()
     balls.filter(b => !b.on).forEach(drawStack)
     for (const b of bits) {
       c.save(); c.globalAlpha = Math.min(1, b.life); c.translate(b.x, b.y); c.rotate(b.a)
@@ -418,7 +379,6 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
 
   // ---- pointer ----
   const ballAt = (x: number, y: number, slack: number) => balls.find(b => Math.hypot(b.x - x, b.y - y) < b.r + slack)
-  const onCharm = (x: number, y: number) => Math.hypot(charm.x - x, charm.y - y) < charm.r + 6
   const onGround = (x: number, y: number, slack: number) => y > groundTop(x) - slack && y <= H && x > 0 && x < W
   const track = (e: PointerEvent) => {
     const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top
@@ -427,34 +387,30 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
     ptr.busy = !!(e.target as Element).closest?.('a, button, input, .nav, .player')
   }
   const move = (e: PointerEvent) => {
-    if ((held || charm.held) && !e.isPrimary) return
+    if (held && !e.isPrimary) return
     track(e)
-    root.classList.toggle('snow-near', !ptr.busy && (onCharm(ptr.x, ptr.y) || !!ballAt(ptr.x, ptr.y, 6) || onGround(ptr.x, ptr.y, 4)))
+    root.classList.toggle('snow-near', !ptr.busy && (!!ballAt(ptr.x, ptr.y, 6) || onGround(ptr.x, ptr.y, 4)))
   }
   const down = (e: PointerEvent) => {
     if (!e.isPrimary || e.button !== 0) return
     ptr.x = -9999; track(e); ptr.vx = ptr.vy = 0
     if (ptr.busy) return
     const { x, y } = ptr, slack = e.pointerType === 'mouse' ? 6 : 14
-    if (onCharm(x, y)) charm.held = true
-    else {
-      let ball = ballAt(x, y, slack)
-      const fresh = !ball
-      if (!ball) {
-        if (!onGround(x, y, slack)) return
-        if (balls.length >= MAX_BALLS) shatter(balls.find(b => !b.on && !rider(b)) ?? foot(balls[0]))
-        ball = newBall(x, groundTop(x) - 9, 10)
-        balls.push(ball)
-        puff(x, groundTop(x), 6, 80)
-      }
-      ball.on = null
-      held = { ball, dx: ball.x - x, dy: ball.y - y, fresh, sx: e.clientX, sy: e.clientY }
+    let ball = ballAt(x, y, slack)
+    const fresh = !ball
+    if (!ball) {
+      if (!onGround(x, y, slack)) return
+      if (balls.length >= MAX_BALLS) shatter(balls.find(b => !b.on && !rider(b)) ?? foot(balls[0]))
+      ball = newBall(x, groundTop(x) - 9, 10)
+      balls.push(ball)
+      puff(x, groundTop(x), 6, 80)
     }
+    ball.on = null
+    held = { ball, dx: ball.x - x, dy: ball.y - y, fresh, sx: e.clientX, sy: e.clientY }
     root.classList.add('snow-holding')
   }
   const up = (e: PointerEvent) => {
     if (!e.isPrimary) return
-    charm.held = false
     if (held) {
       const b = held.ball
       held = null
@@ -472,7 +428,7 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
       if (dy > dx) { const { ball } = held; held = null; balls = balls.filter(b => b !== ball); root.classList.remove('snow-holding'); return }
       held.fresh = false
     }
-    if ((held || charm.held) && e.cancelable) e.preventDefault()
+    if (held && e.cancelable) e.preventDefault()
   }
   // phones that share their orientation without a prompt can tip the snow sideways (iOS asks first, so it stays off there)
   const lean = (e: DeviceOrientationEvent) => { if (e.gamma != null) tilt = clamp(e.gamma / 45, -1, 1) }
