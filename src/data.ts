@@ -46,6 +46,12 @@ export const data = {
     photo: `${base}hero.webp`, // full-bleed behind the hero; the subject sits on the right
     primaryCta: { label: 'see my work →', href: '#work' },
     secondaryCta: { label: 'say hi', href: '#contact' },
+    /** Shown under the buttons; steps on as the visitor plays with the snow. */
+    snowHints: {
+      build: 'roll the snow, stack two balls for a snowman',
+      throw: 'now knock it over with a snowball',
+      done: 'nice shot ✦',
+    },
   },
 
   // Shown in the nav and the hero. While url is empty, clicking shows the "soon" message.

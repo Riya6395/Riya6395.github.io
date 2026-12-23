@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { data, type Project } from './data'
+import { startSnow, type SnowPhase } from './snow'
 
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const canHover = window.matchMedia('(hover: hover)').matches
@@ -107,6 +108,23 @@ function Letters({ text, start }: { text: string; start: number }) {
   return [...text].map((c, i) => <span key={i} className="ch" style={{ '--i': start + i } as CSSProperties}>{c}</span>)
 }
 
+// 20 December to 5 January, every year, by the visitor's own clock
+const snowSeason = (d: Date) => (d.getMonth() === 11 && d.getDate() >= 20) || (d.getMonth() === 0 && d.getDate() <= 5)
+
+function Snow() {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const [phase, setPhase] = useState<SnowPhase>('build')
+  useEffect(() => {
+    return startSnow(ref.current!, ref.current!.parentElement!, setPhase)
+  }, [])
+  return (
+    <>
+      <canvas className="snow" ref={ref} aria-hidden="true" />
+      <p className="snow-hint label" key={phase} aria-hidden="true">{data.hero.snowHints[phase]}</p>
+    </>
+  )
+}
+
 function Hero() {
   const h = data.hero
   const [k, setK] = useState(0)
@@ -130,6 +148,7 @@ function Hero() {
         <a className="btn ghost" href={h.secondaryCta.href}>{h.secondaryCta.label}</a>
         <Resume className="btn ghost" />
       </div>
+      {!reduce && snowSeason(new Date()) && <Snow />}
     </header>
   )
 }
