@@ -48,7 +48,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-event
 @container (min-width:1440px) { .in-w { padding-inline: 64px } }
 
 /* every glass surface shares one recipe */
-.nav, .mobile, .status, .tile, .card, .btn, .menu, .chip, .soc, .toast, .pill, .view, .band {
+.nav, .mobile, .status, .tile, .card, .btn, .menu, .chip, .soc, .toast, .view, .band {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -88,7 +88,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--sky); outline-o
 
 /* hero */
 .hero { position: relative; isolation: isolate; min-height: min(clamp(560px, 62cqi, 860px), calc(100svh - 130px)); display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 48px }
-.kicker { color: var(--accent-ink); margin: 0 0 12px }
+.kicker { display: flex; align-items: center; gap: 16px; margin: 0 0 12px }
+.kicker::before { content: ""; width: 34px; height: 2px; background: var(--accent-ink) }
 h1 { position: relative; align-self: flex-start; margin: 0; font: 800 clamp(58px, 14cqi, 210px)/.9 var(--font-display); letter-spacing: -.055em; text-shadow: 0 2px 30px rgba(0, 0, 0, .35) }
 h1 .w { display: inline-block; white-space: nowrap }
 h1 .ch { display: inline-block; opacity: 0; transform: translateY(60%); filter: blur(8px); animation: rise .9s var(--ease) forwards; animation-delay: calc(var(--i) * 45ms + 300ms) }
@@ -103,7 +104,6 @@ mark { background: none; color: var(--accent-ink) }
 @keyframes flip { from { opacity: 0; transform: translateY(40%); filter: blur(6px) } }
 .cta { display: flex; flex-wrap: wrap; gap: 12px }
 @keyframes spin { to { transform: rotate(360deg) } }
-.pill { display: inline-block; margin-left: 10px; white-space: nowrap; padding: 7px 12px; border-radius: var(--radius-pill); color: var(--ink); font-size: 12px; letter-spacing: .08em; text-shadow: none; vertical-align: middle }
 /* full-bleed photo behind the hero (up under the nav too), darkened where the text sits */
 /* --mq: from the hero's bottom to the middle of the lower scrolling band (32px padding, band, 12px gap, half a band),
    so the photo's bottom edge ends hidden behind that band */
@@ -121,7 +121,7 @@ mark { background: none; color: var(--accent-ink) }
 @keyframes bg-in { from { opacity: 0; scale: 1.08; filter: blur(14px) brightness(.5) } }
 @keyframes drift { to { scale: 1.03 } } /* ambient: a barely-there zoom so the photo keeps breathing */
 /* phones: the subject fills the top, the text sits on a dark fade below */
-@container (max-width:759px) { .hero::after { background: linear-gradient(to top, var(--bg) 0, rgba(11, 14, 20, .92) 38%, rgba(11, 14, 20, .2) 62%, rgba(11, 14, 20, .35) 100%) } }
+@container (max-width:759px) { .hero { min-height: 690px } .hero-bg { height: 640px; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent) } .hero::after { background: linear-gradient(to top, var(--bg) 0, rgba(11, 14, 20, .92) 38%, rgba(11, 14, 20, .2) 62%, rgba(11, 14, 20, .35) 100%) } }
 
 /* marquee: two straight glass strips */
 .marquee { padding-block: 32px; display: grid; gap: 12px }
@@ -245,17 +245,26 @@ footer a { text-decoration: none }
   h1 .ch { opacity: 1; transform: none; filter: none }
 }
 @media (prefers-reduced-transparency:reduce) {
-  .nav, .mobile, .tile, .card, .btn, .menu, .chip, .soc, .toast, .pill, .view, .band, .player { background: rgba(28, 28, 34, .96); backdrop-filter: none; -webkit-backdrop-filter: none }
+  .nav, .mobile, .tile, .card, .btn, .menu, .chip, .soc, .toast, .view, .band, .player { background: rgba(28, 28, 34, .96); backdrop-filter: none; -webkit-backdrop-filter: none }
 }
-/* music player: three buttons in a small glass capsule pinned bottom-right */
-.player { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: var(--radius-pill);
-  background: rgba(22, 26, 36, .55); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-rim); box-shadow: var(--glass-shadow) }
-.player button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; transition: background .2s, transform .2s var(--spring) }
+/* music card: part of the hero, in the text flow on small screens and bottom right on wide ones */
+.player { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; max-width: 420px; margin-top: 44px; padding: 16px; border-radius: 20px;
+  background: var(--sheen), rgba(22, 26, 36, .5); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-rim); box-shadow: var(--glass-shadow) }
+@container (min-width:1000px) { .player { position: absolute; right: 0; bottom: 48px; width: 350px; margin: 0 } }
+.pl-decor { position: absolute; left: 0; bottom: calc(100% + 4px); width: 100%; pointer-events: none }
+.pl-wave { flex: none; display: flex; align-items: center; justify-content: center; gap: 3px; width: 68px; height: 60px }
+.pl-wave i { width: 2px; height: 24px; border-radius: 4px; background: var(--rose); opacity: .6; transform: scaleY(.15); transition: transform .08s linear, opacity .3s }
+.pl-wave i:nth-child(3n+2) { height: 34px }
+.pl-wave i:nth-child(3n) { height: 46px; background: var(--accent-ink) }
+.pl-wave.on i { opacity: 1 }
+.pl-info { flex: 1; min-width: 0; display: grid; gap: 4px; margin: 0 }
+.pl-info .label { color: var(--ink-muted); font-size: 11px }
+.pl-info b { font: 500 16px/1.3 var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pl-info small { font-size: 11px; line-height: 1.4; color: var(--ink-muted) }
+.player button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; transition: background .2s, transform .2s var(--spring) }
 .player button:hover { background: var(--glass-hi) }
 .player button:active { transform: scale(.92) }
-.player .pl-play { background: rgba(245, 245, 247, .9); color: var(--on-accent) }
+.player .pl-play { background: rgba(245, 245, 247, .85); color: var(--on-accent) }
 .player .pl-play:hover { background: #fff }
-.pl-wave { display: flex; align-items: center; gap: 3px; height: 24px; padding: 0 8px 0 12px }
-.pl-wave i { width: 3px; height: 100%; border-radius: 2px; background: var(--accent-ink); opacity: .5; transform: scaleY(.15); transition: transform .08s linear, opacity .3s }
-.pl-wave.on i { opacity: 1 }
+.player .pl-next { width: 32px; margin-left: -4px }
 .soon { position: fixed; left: 0; right: 0; bottom: 24px; display: flex; justify-content: center; pointer-events: none; z-index: 90 }

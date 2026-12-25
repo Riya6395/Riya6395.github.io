@@ -45,12 +45,46 @@ function SoonToast() {
 
 // Every audio file in src/assets/audio, collected at build time (a static site cannot list a folder).
 // Order is by file name, so prefix them 01-, 02- … to choose it. An empty folder renders no player.
+// "01-song-name--artist.mp3" shows the artist under the title; without the double dash there is no artist line.
 const tracks = Object.entries(import.meta.glob<string>('./assets/audio/*.{mp3,m4a,aac,ogg,oga,opus,wav,flac,webm}', { eager: true, query: '?url', import: 'default' }))
   .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
-  .map(([path, url]) => ({ url, name: path.split('/').pop()!.replace(/\.[^.]+$/, '').replace(/^\d+[-_ .]+/, '').replace(/[-_]+/g, ' ') }))
+  .map(([path, url]) => {
+    const [name, artist] = path.split('/').pop()!.replace(/\.[^.]+$/, '').replace(/^\d+[-_ .]+/, '').split('--').map(s => s.replace(/[-_]+/g, ' '))
+    return { url, name, artist }
+  })
 
-const BANDS = [2, 4, 7, 11, 17, 26]
-const icon = (d: string) => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={d} fill="currentColor" /></svg>
+const BANDS = [2, 3, 4, 5, 7, 9, 11, 14, 17, 20, 23, 26, 30]
+const icon = (d: string) => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+
+// winter dressing along the card's top edge: trees on the left, snowman, tree and gifts on the right
+const Tree = ({ x, s }: { x: number; s: number }) => (
+  <g transform={`translate(${x} 44) scale(${s})`}>
+    <path d="M-2 0h4v-6h-4z" fill="#6b4a35" />
+    <path d="M-12-5h24L0-20zM-10-14h20L0-28zM-7-23H7L0-36z" fill="#2f5d4a" />
+    <path d="M-5-29.5 0-36l5 6.5-3-1-2 2-2-2zM-7-18.5 0-28l7 9.5-4-1.5-3 2.5-3-2.5z" fill="#f4f8ff" />
+  </g>
+)
+const Gift = ({ x, s, box, bow }: { x: number; s: number; box: string; bow: string }) => (
+  <g transform={`translate(${x} 44) scale(${s})`}>
+    <path d="M-7-11H7V0H-7z" fill={box} />
+    <path d="M-1.5-11h3V0h-3zM-7-7H7v2H-7z" fill={bow} />
+    <path d="M0-11c-6 0-6-6 0 0 6-6 6 0 0 0" fill="none" stroke={bow} strokeWidth="1.8" />
+  </g>
+)
+const CardDecor = () => (
+  <svg className="pl-decor" viewBox="0 0 350 44" aria-hidden="true">
+    <Tree x={34} s={.5} /><Tree x={56} s={.72} /><Tree x={77} s={.36} />
+    <g transform="translate(272 44)">
+      <circle cy="-8" r="8.5" fill="#f4f8ff" /><circle cy="-21" r="6" fill="#f4f8ff" />
+      <path d="M-5-17.5q5 3 10 0l-.5 3q-4.5 2-9 0z" fill="#e7a3b8" />
+      <path d="M-7-26H7M-4-26v-6h8v6z" fill="#1b202c" stroke="#1b202c" strokeWidth="1.5" />
+      <path d="M0-21.5l6 1.5-6 .8z" fill="#f08a3c" />
+      <path d="M-2-23v.1M2.5-23v.1M0-10v.1M0-6v.1" stroke="#1b202c" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M-8-11l-7-5M8-11l7-5" stroke="#6b4a35" strokeWidth="1.3" strokeLinecap="round" />
+    </g>
+    <Tree x={316} s={1} /><Gift x={298} s={1} box="#c9404a" bow="#f2c9a4" /><Gift x={333} s={.75} box="#5c8f6a" bow="#f5f5f7" />
+  </svg>
+)
 
 function Player() {
   const ref = useRef<HTMLAudioElement>(null)
@@ -58,6 +92,12 @@ function Player() {
   const [playing, setPlaying] = useState(false)
   const bars = useRef<HTMLElement[]>([])
   const graph = useRef<{ ctx: AudioContext; an: AnalyserNode } | null>(null)
+  // the player scrolls away with the first page; pause then, so music never plays without its controls
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => { if (!e.isIntersecting) setPlaying(false) })
+    io.observe(ref.current!.parentElement!)
+    return () => io.disconnect()
+  }, [])
   const toggle = () => {
     // the audio graph is built inside the click, since Safari only lets a user gesture start an AudioContext
     if (!graph.current && 'AudioContext' in window) {
@@ -70,15 +110,14 @@ function Player() {
     graph.current?.ctx.resume()
     setPlaying(!playing)
   }
-  // wraps both ways: next on the last track goes to the first, previous on the first goes to the last
-  const go = (step: number) => { setI(x => (x + step + tracks.length) % tracks.length); ref.current!.currentTime = 0 } // reset also covers a single track, whose src never changes
+  const next = () => { setI(x => (x + 1) % tracks.length); ref.current!.currentTime = 0 } // reset also covers a single track, whose src never changes
   useEffect(() => {
     const a = ref.current!
     if (!playing) { a.pause(); return }
     // blocked or broken file: show it as paused; an AbortError only means we switched tracks mid-load
     a.play().catch((e: DOMException) => { if (e.name !== 'AbortError') setPlaying(false) })
     if (!graph.current || reduce) return
-    // bars follow six bands spread from ~350 Hz to ~4.5 kHz, where most music sits
+    // bars follow 13 bands spread from ~350 Hz to ~5 kHz, where most music sits
     const an = graph.current.an, data = new Uint8Array(an.frequencyBinCount), els = bars.current
     let raf = 0
     const draw = () => {
@@ -91,15 +130,20 @@ function Player() {
   }, [playing, i])
   return (
     <div className="player" role="region" aria-label={`music player: ${tracks[i].name}`}>
-      <audio ref={ref} src={tracks[i].url} preload="metadata" loop={tracks.length === 1} onEnded={() => go(1)} />
+      <audio ref={ref} src={tracks[i].url} preload="metadata" loop={tracks.length === 1} onEnded={next} />
+      {winter && <CardDecor />}
       <span className={`pl-wave${playing ? ' on' : ''}`} aria-hidden="true">
-        {[0, 1, 2, 3, 4, 5].map(k => <i key={k} ref={el => { if (el) bars.current[k] = el }} />)}
+        {BANDS.map((_, k) => <i key={k} ref={el => { if (el) bars.current[k] = el }} />)}
       </span>
-      <button type="button" aria-label="previous track" onClick={() => go(-1)}>{icon('M6 5h2v14H6zM20 5v14L9 12z')}</button>
+      <p className="pl-info">
+        <span className="label">{playing ? data.music.playing : data.music.paused}</span>
+        <b>{tracks[i].name}</b>
+        {tracks[i].artist && <small>{tracks[i].artist}</small>}
+      </p>
       <button type="button" className="pl-play" aria-label={playing ? 'pause' : 'play'} onClick={toggle}>
-        {playing ? icon('M7 5h3.5v14H7zM13.5 5H17v14h-3.5z') : icon('M8 5v14l11-7z')}
+        {icon(playing ? 'M7 5h3v14H7zM14 5h3v14h-3z' : 'M8 5v14l11-7z')}
       </button>
-      <button type="button" aria-label="next track" onClick={() => go(1)}>{icon('M16 5h2v14h-2zM4 5v14l11-7z')}</button>
+      <button type="button" className="pl-next" aria-label="next track" onClick={next}>{icon('M5 12h14M13 6l6 6-6 6')}</button>
     </div>
   )
 }
@@ -157,7 +201,7 @@ function Hero() {
   return (
     <header className="hero" id="top" ref={setEl}>
       {h.photo && <img className="hero-bg" src={h.photo} alt="" fetchPriority="high" />}
-      <p className="kicker label">{h.kicker} <span className="pill">{h.location}</span></p>
+      <p className="kicker label">{h.kicker}</p>
       <h1 aria-label={`${h.firstName} ${h.lastName}`}>
         <span className="w" aria-hidden="true"><Letters text={h.firstName} start={0} />{winter && <SantaCap />}</span>{' '}
         <mark className="w" aria-hidden="true"><Letters text={h.lastName} start={h.firstName.length} /></mark>
@@ -169,6 +213,7 @@ function Hero() {
         <a className="btn ghost" href={h.secondaryCta.href}>{h.secondaryCta.label}</a>
         <Resume className="btn ghost" />
       </div>
+      {tracks.length > 0 && <Player />}
       {/* the rope is part of the art; the negative offset tucks its end behind the nav */}
       <HangingCharacterWidget mountTarget={el} assets={panda} baseUrl={document.baseURI} offset={{ x: 8, y: -14 }}
         threadLength={0} showThread={false} width={window.innerWidth < 760 ? 58 : 88} idleSwing={!reduce} zIndex={1} />
@@ -265,7 +310,6 @@ export default function App() {
   return (
     <div className="site">
       <SoonToast />
-      {tracks.length > 0 && <Player />}
       <div className="nav-wrap"><div className="in-w"><Nav /></div></div>
       <div className="in-w"><Hero /></div>
 

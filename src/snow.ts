@@ -11,7 +11,7 @@ const COL = 4 // px per snow column
 const G = 1500
 const FLOOR = 14 // the ground refills to this depth
 const FLOOR_MAX = 34
-const CAP = 12 // most snow a button holds
+const CAP = 12 // most snow a button or the music card holds
 const MAX_BALLS = 14
 const TAU = Math.PI * 2
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -93,9 +93,9 @@ export function startSnow(canvas: HTMLCanvasElement, hero: HTMLElement, onPhase:
       }
       return { x, y, h, base, ground }
     }
-    const next = [...hero.querySelectorAll('.btn')].map(el => {
+    const next = [...hero.querySelectorAll('.btn, .player')].map(el => {
       const r = el.getBoundingClientRect()
-      return make(r.left - box.left, r.top - box.top, r.width, r.height / 2)
+      return make(r.left - box.left, r.top - box.top, r.width, Math.min(r.height / 2, parseFloat(getComputedStyle(el).borderRadius)))
     })
     next.push(make(0, H, W + COL * 3, 0))
     next.forEach((l, i) => { if (ledges[i]?.h.length === l.h.length) l.h = ledges[i].h }) // keep what already fell

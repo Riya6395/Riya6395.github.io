@@ -35,14 +35,13 @@ export const data = {
   },
 
   hero: {
-    kicker: "hey, i'm ↓",
+    kicker: 'AI Engineer / Software Developer',
     firstName: 'Riya',
     lastName: 'Pal', // gets the accent colour
     rolePrefix: 'a',
     // 3–5, each under 18 chars; start each with a consonant so "a ___" reads right
     roles: ['python developer', 'gen ai engineer', 'react developer', 'problem solver'],
     roleSuffix: 'bridging legacy tech with agentic ai.',
-    location: 'based in india',
     photo: `${base}hero.webp`, // full-bleed behind the hero; the subject sits on the right
     primaryCta: { label: 'see my work →', href: '#work' },
     secondaryCta: { label: 'say hi', href: '#contact' },
@@ -53,6 +52,9 @@ export const data = {
       done: 'nice shot ✦',
     },
   },
+
+  /** Line above the track title in the hero's music card. */
+  music: { paused: 'on repeat', playing: 'now playing' },
 
   // Shown in the nav and the hero. While url is empty, clicking shows the "soon" message.
   // When ready: put the PDF at public/resume.pdf and set url: `${base}resume.pdf`.
